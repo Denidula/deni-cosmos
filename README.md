@@ -27,6 +27,9 @@ Built with [Claude Code](https://claude.com/claude-code) (Claude Fable 5).
 - N体重力 / Boids / 3D値ノイズによるフローフィールド / パーティクル花火
 - 密度・速度・残像はスライダーで調整可能
 
+## デモリンク
+https://denidula.github.io/deni-cosmos/
+
 ---
 
 © 2026 Dulal Denislam
