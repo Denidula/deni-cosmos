@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DENI'S COSMOS — 重力と生命のプライベート宇宙</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #05080F;
+    --text: #E8EAF2;
+    --dim: #8A93A8;
+    --red: #8B5CF6;      /* accent (violet) */
+    --coral: #2DD4BF;    /* highlight (teal) */
+    --blue: #0E7490;
+    --blue-l: #4FD8FF;
+    --panel: rgba(10, 16, 26, 0.78);
+    --line: rgba(79, 216, 255, 0.16);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); }
+  body {
+    font-family: "Inter", "Noto Sans JP", sans-serif;
+    color: var(--text);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas#c { position: fixed; inset: 0; display: block; cursor: crosshair; }
+
+  /* ---------- UI panel ---------- */
+  #ui {
+    position: fixed; top: 20px; left: 20px; width: 300px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 18px 14px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .35s;
+    z-index: 10;
+  }
+  #ui.hidden { transform: translateX(-340px); opacity: 0; pointer-events: none; }
+
+  #ui h1 {
+    font-size: 19px; font-weight: 800; letter-spacing: .04em;
+    background: linear-gradient(90deg, var(--blue-l), var(--coral) 70%, var(--red));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+  }
+  #ui .sub {
+    font-family: "Noto Sans JP", sans-serif;
+    font-size: 11px; color: var(--dim); margin: 4px 0 14px; line-height: 1.6;
+  }
+
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .modes button {
+    font-family: "Noto Sans JP", "Inter", sans-serif;
+    font-size: 12px; font-weight: 700;
+    padding: 9px 6px; border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(14, 116, 144, 0.14);
+    color: var(--dim);
+    cursor: pointer;
+    transition: all .18s;
+  }
+  .modes button:hover { color: var(--text); border-color: rgba(79,216,255,.45); }
+  .modes button.active {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+    box-shadow: 0 0 18px rgba(139,92,246,.45);
+  }
+  .modes button .key { opacity: .55; font-weight: 400; font-size: 10px; margin-right: 3px; }
+
+  .ctrl { margin: 10px 0; }
+  .ctrl label {
+    display: flex; justify-content: space-between;
+    font-family: "Noto Sans JP", sans-serif;
+    font-size: 11px; color: var(--dim); margin-bottom: 5px;
+  }
+  .ctrl label span.val { color: var(--blue-l); font-family: "Inter", monospace; }
+  input[type=range] {
+    width: 100%; height: 4px; appearance: none; -webkit-appearance: none;
+    background: linear-gradient(90deg, var(--blue), var(--coral));
+    border-radius: 2px; outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance: none; -webkit-appearance: none;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #fff; border: 3px solid var(--red);
+    box-shadow: 0 0 10px rgba(139,92,246,.6);
+  }
+
+  .row { display: flex; gap: 8px; margin-top: 14px; }
+  .row button {
+    flex: 1;
+    font-family: "Noto Sans JP", sans-serif;
+    font-size: 11.5px; font-weight: 500;
+    padding: 8px 4px; border-radius: 10px;
+    border: 1px solid var(--line);
+    background: transparent; color: var(--dim);
+    cursor: pointer; transition: all .18s;
+  }
+  .row button:hover { color: var(--text); border-color: rgba(79,216,255,.5); }
+  .row button.on { color: var(--coral); border-color: var(--coral); }
+
+  #hint {
+    font-family: "Noto Sans JP", sans-serif;
+    font-size: 11px; color: var(--dim);
+    margin-top: 13px; padding-top: 11px;
+    border-top: 1px solid var(--line);
+    line-height: 1.7; min-height: 48px;
+  }
+  #hint b { color: var(--coral); font-weight: 700; }
+
+  #stats {
+    margin-top: 8px; font-size: 10px; color: var(--dim);
+    font-family: "Inter", monospace; display: flex; justify-content: space-between;
+  }
+  #stats .fps { color: var(--blue-l); }
+
+  /* ---------- big mode title flash ---------- */
+  #flash {
+    position: fixed; left: 50%; top: 42%;
+    transform: translate(-50%, -50%);
+    font-family: "Inter", "Noto Sans JP", sans-serif;
+    font-size: clamp(40px, 8vw, 110px);
+    font-weight: 800; letter-spacing: .12em;
+    color: transparent;
+    background: linear-gradient(90deg, var(--blue-l), var(--coral));
+    -webkit-background-clip: text; background-clip: text;
+    opacity: 0; pointer-events: none; z-index: 5;
+    transition: opacity .5s;
+    text-shadow: none;
+  }
+  #flash.show { opacity: .22; transition: opacity .05s; }
+  #flash .jp {
+    display: block; text-align: center;
+    font-size: clamp(13px, 1.8vw, 22px); font-weight: 500; letter-spacing: .55em;
+    margin-top: 6px; color: var(--dim);
+    -webkit-text-fill-color: var(--dim);
+  }
+
+  footer {
+    position: fixed; right: 16px; bottom: 12px;
+    font-size: 10px; color: rgba(138,144,168,.55);
+    font-family: "Inter", sans-serif; z-index: 10;
+    letter-spacing: .03em;
+  }
+  #showui {
+    position: fixed; top: 20px; left: 20px; z-index: 9;
+    width: 38px; height: 38px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--panel);
+    color: var(--blue-l); font-size: 16px; cursor: pointer;
+    backdrop-filter: blur(10px);
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<button id="showui" title="パネルを表示">☰</button>
+
+<div id="ui">
+  <h1>DENI'S COSMOS</h1>
+  <div class="sub">Fable 5 が Deni のためだけに焼き直した、重力・生命・流体・光のプライベート宇宙。マウスで世界に干渉できます。</div>
+
+  <div class="modes">
+    <button data-mode="galaxy" class="active"><span class="key">1</span>銀河 GRAVITY</button>
+    <button data-mode="life"><span class="key">2</span>群れ LIFE</button>
+    <button data-mode="flow"><span class="key">3</span>流体 FLOW</button>
+    <button data-mode="fireworks"><span class="key">4</span>花火 LIGHT</button>
+  </div>
+
+  <div class="ctrl">
+    <label>密度 / Density <span class="val" id="v-density">50</span></label>
+    <input type="range" id="density" min="10" max="100" value="50">
+  </div>
+  <div class="ctrl">
+    <label>速度 / Speed <span class="val" id="v-speed">1.0×</span></label>
+    <input type="range" id="speed" min="20" max="250" value="100">
+  </div>
+  <div class="ctrl">
+    <label>残像 / Trail <span class="val" id="v-trail">60</span></label>
+    <input type="range" id="trail" min="0" max="97" value="60">
+  </div>
+
+  <div class="row">
+    <button id="sound">🔇 サウンド OFF</button>
+    <button id="hide">⌃ パネルを隠す (H)</button>
+  </div>
+
+  <div id="hint"></div>
+  <div id="stats"><span class="fps" id="fps">-- fps</span><span id="count">--</span></div>
+</div>
+
+<div id="flash"></div>
+<footer>DENI'S COSMOS — built by Claude Fable 5 &nbsp;|&nbsp; © 2026 Dulal Denislam</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   FABLE COSMOS — single-file interactive particle universe
+   modes: galaxy (N-body) / life (boids) / flow (noise field) / fireworks
+   ============================================================ */
+
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#05080F"; ctx.fillRect(0, 0, W, H);
+}
+window.addEventListener("resize", () => { resize(); world.init(); });
+
+/* ---------- palette (E-MARK dark) ---------- */
+const STOPS = [[13,148,136],[79,140,255],[167,92,255],[255,79,163]]; // teal → blue → violet → magenta
+function pal(t) { // t: 0..1 → "r,g,b"
+  t = Math.max(0, Math.min(1, t)) * (STOPS.length - 1);
+  const i = Math.min(STOPS.length - 2, Math.floor(t)), f = t - i;
+  const a = STOPS[i], b = STOPS[i + 1];
+  return ((a[0] + (b[0]-a[0])*f) | 0) + "," + ((a[1] + (b[1]-a[1])*f) | 0) + "," + ((a[2] + (b[2]-a[2])*f) | 0);
+}
+
+/* ---------- deterministic 3D value noise ---------- */
+const noise3 = (() => {
+  const p = new Uint8Array(256);
+  let s = 1234567;
+  const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 256; i++) p[i] = i;
+  for (let i = 255; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; const t = p[i]; p[i] = p[j]; p[j] = t; }
+  const perm = new Uint8Array(512);
+  for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  const fade = t => t * t * (3 - 2 * t);
+  const val = (x, y, z) => perm[(perm[(perm[x & 255] + y) & 255] + z) & 255] / 255;
+  return function (x, y, z) {
+    const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+    const fx = x - ix, fy = y - iy, fz = z - iz;
+    const u = fade(fx), v = fade(fy), w = fade(fz);
+    const l = (a, b, t) => a + (b - a) * t;
+    return l(
+      l(l(val(ix,iy,iz),   val(ix+1,iy,iz),   u), l(val(ix,iy+1,iz),   val(ix+1,iy+1,iz),   u), v),
+      l(l(val(ix,iy,iz+1), val(ix+1,iy,iz+1), u), l(val(ix,iy+1,iz+1), val(ix+1,iy+1,iz+1), u), v),
+      w);
+  };
+})();
+
+/* ---------- audio engine ---------- */
+const SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25]; // A minor pentatonic-ish
+const audio = {
+  ctx: null, master: null, delay: null, enabled: false,
+  init() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.0;
+    this.master.connect(this.ctx.destination);
+    // feedback delay for space
+    this.delay = this.ctx.createDelay(2);
+    this.delay.delayTime.value = 0.42;
+    const fb = this.ctx.createGain(); fb.gain.value = 0.38;
+    const wet = this.ctx.createGain(); wet.gain.value = 0.35;
+    this.delay.connect(fb); fb.connect(this.delay);
+    this.delay.connect(wet); wet.connect(this.master);
+    this.bus = this.ctx.createGain(); this.bus.gain.value = 1;
+    this.bus.connect(this.master); this.bus.connect(this.delay);
+    // ambient drone
+    const drone = this.ctx.createGain(); drone.gain.value = 0.05;
+    const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 220; lp.Q.value = 4;
+    drone.connect(lp); lp.connect(this.master);
+    [[55, "sawtooth"], [110.4, "sawtooth"], [165, "sine"]].forEach(([f, t]) => {
+      const o = this.ctx.createOscillator(); o.type = t; o.frequency.value = f;
+      o.connect(drone); o.start();
+    });
+    const lfo = this.ctx.createOscillator(); lfo.frequency.value = 0.07;
+    const lfoG = this.ctx.createGain(); lfoG.gain.value = 140;
+    lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start();
+  },
+  toggle() {
+    this.init();
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    this.enabled = !this.enabled;
+    this.master.gain.linearRampToValueAtTime(this.enabled ? 0.55 : 0, this.ctx.currentTime + 0.4);
+    return this.enabled;
+  },
+  pluck(idx, vol = 0.18, pan = 0) {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    const f = SCALE[((idx % SCALE.length) + SCALE.length) % SCALE.length];
+    const o = this.ctx.createOscillator(); o.type = "triangle"; o.frequency.value = f;
+    const o2 = this.ctx.createOscillator(); o2.type = "sine"; o2.frequency.value = f * 2;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    const p = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+    if (p) { p.pan.value = pan; o.connect(g); o2.connect(g); g.connect(p); p.connect(this.bus); }
+    else { o.connect(g); o2.connect(g); g.connect(this.bus); }
+    o.start(t); o2.start(t); o.stop(t + 1.5); o2.stop(t + 1.5);
+  },
+  boom(vol = 0.5) {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    const len = 1.2 * this.ctx.sampleRate;
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass";
+    lp.frequency.setValueAtTime(900, t);
+    lp.frequency.exponentialRampToValueAtTime(80, t + 1.0);
+    const g = this.ctx.createGain(); g.gain.value = vol;
+    src.connect(lp); lp.connect(g); g.connect(this.bus);
+    src.start(t);
+  }
+};
+
+/* ---------- input ---------- */
+const mouse = { x: -9999, y: -9999, down: false, moved: 0 };
+canvas.addEventListener("pointermove", e => {
+  mouse.moved = Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y);
+  mouse.x = e.clientX; mouse.y = e.clientY;
+});
+canvas.addEventListener("pointerdown", e => {
+  mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY;
+  world.onPress(e.clientX, e.clientY);
+});
+window.addEventListener("pointerup", () => { mouse.down = false; });
+canvas.addEventListener("pointerleave", () => { mouse.x = -9999; mouse.y = -9999; });
+
+/* ---------- params / UI ---------- */
+const params = { density: 0.5, speed: 1.0, trail: 0.6 };
+const $ = id => document.getElementById(id);
+
+$("density").addEventListener("input", e => {
+  params.density = e.target.value / 100;
+  $("v-density").textContent = e.target.value;
+  world.init();
+});
+$("speed").addEventListener("input", e => {
+  params.speed = e.target.value / 100;
+  $("v-speed").textContent = params.speed.toFixed(1) + "×";
+});
+$("trail").addEventListener("input", e => {
+  params.trail = e.target.value / 100;
+  $("v-trail").textContent = e.target.value;
+});
+$("sound").addEventListener("click", () => {
+  const on = audio.toggle();
+  $("sound").textContent = on ? "🔊 サウンド ON" : "🔇 サウンド OFF";
+  $("sound").classList.toggle("on", on);
+});
+$("hide").addEventListener("click", () => $("ui").classList.add("hidden"));
+$("showui").addEventListener("click", () => $("ui").classList.remove("hidden"));
+
+const HINTS = {
+  galaxy: "渦巻く<b>1万の星々</b>。マウスを<b>押し続ける</b>とそこに重力井戸（ブラックホール）が生まれ、銀河が引き裂かれます。離すと再び秩序へ。",
+  life: "<b>2つの種族</b>の群れが、結束・整列・分離の3つの本能だけで泳ぎます。マウスは<b>天敵</b>。近づくと群れは散り、クリックで一斉に怯えます。",
+  flow: "見えない<b>風の地形</b>を粒子が流れます。マウスを動かすと流れがねじれ、<b>押すと</b>渦が発生。地形は時間とともにゆっくり変化します。",
+  fireworks: "<b>クリック / ドラッグ</b>で夜空に花火を打ち上げます。サウンドONなら、開花とともに五音音階が鳴ります。何もしなくても、街は勝手に祝います。"
+};
+const FLASH = {
+  galaxy: ["GRAVITY", "銀河"], life: ["LIFE", "群れ"],
+  flow: ["FLOW", "流体"], fireworks: ["LIGHT", "花火"]
+};
+
+function setMode(m) {
+  world.mode = m;
+  document.querySelectorAll(".modes button").forEach(b =>
+    b.classList.toggle("active", b.dataset.mode === m));
+  $("hint").innerHTML = HINTS[m];
+  world.init();
+  const fl = $("flash");
+  fl.innerHTML = FLASH[m][0] + '<span class="jp">' + FLASH[m][1] + "</span>";
+  fl.classList.add("show");
+  clearTimeout(fl._t);
+  fl._t = setTimeout(() => fl.classList.remove("show"), 900);
+}
+document.querySelectorAll(".modes button").forEach(b =>
+  b.addEventListener("click", () => setMode(b.dataset.mode)));
+window.addEventListener("keydown", e => {
+  if (e.key === "1") setMode("galaxy");
+  if (e.key === "2") setMode("life");
+  if (e.key === "3") setMode("flow");
+  if (e.key === "4") setMode("fireworks");
+  if (e.key === "h" || e.key === "H") $("ui").classList.toggle("hidden");
+});
+
+/* ============================================================
+   WORLD
+   ============================================================ */
+const world = {
+  mode: "galaxy",
+  t: 0,
+  ps: [],      // particles
+  rockets: [], sparks: [],
+  lastAuto: 0, lastPluck: 0,
+
+  init() {
+    this.ps = []; this.rockets = []; this.sparks = [];
+    ctx.fillStyle = "#05080F"; ctx.fillRect(0, 0, W, H);
+    const d = params.density;
+    if (this.mode === "galaxy") {
+      const n = Math.floor(1200 + d * 8000);
+      const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.42;
+      for (let i = 0; i < n; i++) {
+        // disc distribution, denser toward center
+        const r = Math.pow(Math.random(), 0.6) * R + 2;
+        const a = Math.random() * Math.PI * 2;
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.62; // slight ellipse
+        const v = Math.sqrt(2600 / r); // orbital speed
+        this.ps.push({ x, y, vx: -Math.sin(a) * v, vy: Math.cos(a) * v * 0.62 });
+      }
+    } else if (this.mode === "life") {
+      const n = Math.floor(60 + d * 240);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        this.ps.push({
+          x: Math.random() * W, y: Math.random() * H,
+          vx: Math.cos(a) * 2, vy: Math.sin(a) * 2,
+          sp: i % 2, fear: 0
+        });
+      }
+    } else if (this.mode === "flow") {
+      const n = Math.floor(600 + d * 3400);
+      for (let i = 0; i < n; i++) {
+        this.ps.push({
+          x: Math.random() * W, y: Math.random() * H,
+          px: 0, py: 0, life: Math.random() * 200, hue: Math.random()
+        });
+      }
+    }
+    // fireworks: starts empty
+  },
+
+  onPress(x, y) {
+    if (this.mode === "fireworks") this.launch(x, y);
+    if (this.mode === "galaxy") audio.pluck((Math.random() * 4) | 0, 0.12, (x / W) * 2 - 1);
+    if (this.mode === "life") {
+      audio.pluck(1, 0.1, (x / W) * 2 - 1);
+      for (const p of this.ps) p.fear = 1;
+    }
+    if (this.mode === "flow") audio.pluck(3 + ((Math.random() * 3) | 0), 0.1, (x / W) * 2 - 1);
+  },
+
+  launch(tx, ty) {
+    this.rockets.push({
+      x: tx + (Math.random() - 0.5) * 30, y: H + 10,
+      ty: Math.min(ty, H * 0.75),
+      vy: -(9 + Math.random() * 3),
+      c: Math.random()
+    });
+    audio.pluck((Math.random() * 9) | 0, 0.07, (tx / W) * 2 - 1);
+  },
+
+  explode(x, y, c) {
+    const n = 70 + ((Math.random() * 80) | 0);
+    const ring = Math.random() < 0.35;
+    for (let i = 0; i < n; i++) {
+      const a = ring ? (i / n) * Math.PI * 2 : Math.random() * Math.PI * 2;
+      const s = ring ? 4.2 + Math.random() * 0.6 : Math.pow(Math.random(), 0.5) * 6;
+      this.sparks.push({
+        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        life: 1, decay: 0.006 + Math.random() * 0.01,
+        c: Math.max(0, Math.min(1, c + (Math.random() - 0.5) * 0.25))
+      });
+    }
+    audio.boom(0.4 + Math.random() * 0.2);
+    audio.pluck((Math.random() * 9) | 0, 0.16, (x / W) * 2 - 1);
+    audio.pluck((Math.random() * 9) | 0, 0.12, (x / W) * 2 - 1);
+  },
+
+  step(dt) {
+    this.t += dt;
+    const sp = params.speed;
+    if (this.mode === "galaxy") this.stepGalaxy(dt * sp);
+    else if (this.mode === "life") this.stepLife(dt * sp);
+    else if (this.mode === "flow") this.stepFlow(dt * sp);
+    else this.stepFireworks(dt * sp);
+  },
+
+  /* ----- GALAXY: N-body around central mass + mouse well ----- */
+  stepGalaxy(dt) {
+    const cx = W / 2, cy = H / 2;
+    const step = dt * 60;
+    const md = mouse.down && mouse.x > -100;
+    ctx.globalCompositeOperation = "lighter";
+    for (const p of this.ps) {
+      let dx = cx - p.x, dy = cy - p.y;
+      let r2 = dx * dx + dy * dy + 150;
+      let inv = 1 / Math.sqrt(r2);
+      const f = 2600 / r2;
+      p.vx += dx * inv * f * step;
+      p.vy += dy * inv * f * step;
+      if (md) {
+        dx = mouse.x - p.x; dy = mouse.y - p.y;
+        r2 = dx * dx + dy * dy + 500;
+        inv = 1 / Math.sqrt(r2);
+        const fm = 16000 / r2;
+        p.vx += dx * inv * fm * step;
+        p.vy += dy * inv * fm * step;
+      }
+      p.x += p.vx * step;
+      p.y += p.vy * step;
+      if (p.x < -W * 0.5 || p.x > W * 1.5 || p.y < -H * 0.5 || p.y > H * 1.5) {
+        const a = Math.random() * Math.PI * 2;
+        const rr = Math.pow(Math.random(), 0.6) * Math.min(W, H) * 0.42 + 4;
+        p.x = cx + Math.cos(a) * rr;
+        p.y = cy + Math.sin(a) * rr * 0.62;
+        const v = Math.sqrt(2600 / rr);
+        p.vx = -Math.sin(a) * v;
+        p.vy = Math.cos(a) * v * 0.62;
+      }
+      const v = Math.hypot(p.vx, p.vy);
+      const t = Math.min(1, v / 7.5);
+      ctx.fillStyle = "rgba(" + pal(t) + "," + (0.30 + t * 0.5).toFixed(2) + ")";
+      ctx.fillRect(p.x, p.y, t > 0.7 ? 1.8 : 1.3, t > 0.7 ? 1.8 : 1.3);
+    }
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 80);
+    g.addColorStop(0, "rgba(45,212,191,0.12)");
+    g.addColorStop(1, "rgba(45,212,191,0)");
+    ctx.fillStyle = g; ctx.fillRect(cx - 80, cy - 80, 160, 160);
+    if (md) {
+      const g2 = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 60);
+      g2.addColorStop(0, "rgba(139,92,246,0.4)");
+      g2.addColorStop(1, "rgba(139,92,246,0)");
+      ctx.fillStyle = g2; ctx.fillRect(mouse.x - 60, mouse.y - 60, 120, 120);
+    }
+    ctx.globalCompositeOperation = "source-over";
+  },
+
+  /* ----- LIFE: two-species boids, mouse = predator ----- */
+  stepLife(dt) {
+    const ps = this.ps, n = ps.length;
+    const PER = 62 * 62, SEP = 26 * 26, FEAR = 150;
+    const step = dt * 60;
+    for (let i = 0; i < n; i++) {
+      const p = ps[i];
+      let ax = 0, ay = 0, cxv = 0, cyv = 0, sx = 0, sy = 0, alx = 0, aly = 0, cnt = 0;
+      for (let j = 0; j < n; j++) {
+        if (i === j) continue;
+        const q = ps[j];
+        if (q.sp !== p.sp) continue;
+        const dx = q.x - p.x, dy = q.y - p.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > PER) continue;
+        cnt++;
+        cxv += q.x; cyv += q.y;
+        alx += q.vx; aly += q.vy;
+        if (d2 < SEP && d2 > 0.01) { sx -= dx / d2; sy -= dy / d2; }
+      }
+      if (cnt > 0) {
+        ax += (cxv / cnt - p.x) * 0.0032;            // cohesion
+        ay += (cyv / cnt - p.y) * 0.0032;
+        ax += (alx / cnt - p.vx) * 0.05;             // alignment
+        ay += (aly / cnt - p.vy) * 0.05;
+        ax += sx * 8; ay += sy * 8;                  // separation
+      }
+      // predator (mouse)
+      const mdx = p.x - mouse.x, mdy = p.y - mouse.y;
+      const md = Math.hypot(mdx, mdy);
+      if (md < FEAR && md > 0.1 && mouse.x > -100) {
+        const f = (1 - md / FEAR) * (0.55 + p.fear * 1.4);
+        ax += (mdx / md) * f; ay += (mdy / md) * f;
+      }
+      p.fear *= 0.97;
+      // soft walls
+      const M = 70, WF = 0.12;
+      if (p.x < M) ax += WF * (1 - p.x / M);
+      if (p.x > W - M) ax -= WF * (1 - (W - p.x) / M);
+      if (p.y < M) ay += WF * (1 - p.y / M);
+      if (p.y > H - M) ay -= WF * (1 - (H - p.y) / M);
+      p.vx += ax * step; p.vy += ay * step;
+      const v = Math.hypot(p.vx, p.vy) || 0.001;
+      const lim = 3.4 * (1 + p.fear * 0.9);
+      if (v > lim) { p.vx = p.vx / v * lim; p.vy = p.vy / v * lim; }
+      if (v < 1.3) { p.vx = p.vx / v * 1.3; p.vy = p.vy / v * 1.3; }
+      p.x += p.vx * step; p.y += p.vy * step;
+      if (p.x < 0) { p.x = 0; p.vx = Math.abs(p.vx); }
+      if (p.x > W) { p.x = W; p.vx = -Math.abs(p.vx); }
+      if (p.y < 0) { p.y = 0; p.vy = Math.abs(p.vy); }
+      if (p.y > H) { p.y = H; p.vy = -Math.abs(p.vy); }
+    }
+    for (const p of ps) {
+      const ang = Math.atan2(p.vy, p.vx);
+      const t = p.sp === 0 ? 0.22 + p.fear * 0.45 : 0.80 + p.fear * 0.15;
+      ctx.fillStyle = "rgba(" + pal(t) + ",0.95)";
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(6.5, 0); ctx.lineTo(-4.5, 3.4); ctx.lineTo(-2.2, 0); ctx.lineTo(-4.5, -3.4);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    // predator cursor
+    if (mouse.x > -100) {
+      ctx.strokeStyle = "rgba(139,92,246,0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(mouse.x, mouse.y, 10 + Math.sin(this.t * 6) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(139,92,246,0.9)";
+      ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+  },
+
+  /* ----- FLOW: noise field ----- */
+  stepFlow(dt) {
+    const sc = 0.0022, ts = this.t * 0.06;
+    const md = mouse.down && mouse.x > -100;
+    ctx.lineWidth = 1;
+    for (const p of this.ps) {
+      p.px = p.x; p.py = p.y;
+      let a = noise3(p.x * sc, p.y * sc, ts) * Math.PI * 4;
+      // mouse swirl
+      const dx = p.x - mouse.x, dy = p.y - mouse.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < 180 * 180 && mouse.x > -100) {
+        const d = Math.sqrt(d2) + 1;
+        const inf = 1 - d / 180;
+        const sw = Math.atan2(dy, dx) + Math.PI / 2;
+        a = a * (1 - inf) + sw * inf;
+        if (md) a = sw; // hard vortex when pressed
+      }
+      const v = (1.4 + noise3(p.x * sc * 2, p.y * sc * 2, ts) * 1.6) * dt * 60;
+      p.x += Math.cos(a) * v;
+      p.y += Math.sin(a) * v;
+      p.life -= dt * 60;
+      if (p.x < 0 || p.x > W || p.y < 0 || p.y > H || p.life <= 0) {
+        p.x = Math.random() * W; p.y = Math.random() * H;
+        p.px = p.x; p.py = p.y; p.life = 100 + Math.random() * 200;
+        continue;
+      }
+      const t = (noise3(p.x * sc * 0.7, p.y * sc * 0.7, ts * 0.5) * 1.3 + Math.sin(ts * 0.3) * 0.2);
+      ctx.strokeStyle = "rgba(" + pal(t) + ",0.30)";
+      ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke();
+    }
+    // gentle ambient arpeggio
+    if (audio.enabled && this.t - this.lastPluck > 1.6 + Math.random()) {
+      this.lastPluck = this.t;
+      audio.pluck((Math.random() * 6) | 0, 0.05, Math.random() * 2 - 1);
+    }
+  },
+
+  /* ----- FIREWORKS ----- */
+  stepFireworks(dt) {
+    // auto launch
+    if (this.t - this.lastAuto > 1.4 + Math.random() * 1.2) {
+      this.lastAuto = this.t;
+      this.launch(W * (0.15 + Math.random() * 0.7), H * (0.15 + Math.random() * 0.4));
+    }
+    if (mouse.down && Math.random() < 0.12) this.launch(mouse.x, mouse.y);
+    ctx.globalCompositeOperation = "lighter";
+    // rockets
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const r = this.rockets[i];
+      r.y += r.vy * dt * 60;
+      r.vy += 0.04 * dt * 60;
+      ctx.fillStyle = "rgba(255,220,180,0.9)";
+      ctx.fillRect(r.x - 1, r.y, 2, 8);
+      this.sparks.push({ x: r.x + (Math.random()-0.5)*2, y: r.y + 8, vx: 0, vy: 0.5, life: 0.4, decay: 0.03, c: 0.5 });
+      if (r.vy > -2 || r.y < r.ty) {
+        this.explode(r.x, r.y, r.c);
+        this.rockets.splice(i, 1);
+      }
+    }
+    // sparks
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.vx *= 0.985; s.vy = s.vy * 0.985 + 0.045 * dt * 60;
+      s.x += s.vx * dt * 60; s.y += s.vy * dt * 60;
+      s.life -= s.decay * dt * 60;
+      if (s.life <= 0) { this.sparks.splice(i, 1); continue; }
+      const tw = Math.random() < 0.15 ? 1.8 : 1;
+      const a = Math.min(1, s.life * tw);
+      // colored halo + hot core
+      ctx.fillStyle = "rgba(" + pal(s.c) + "," + (a * 0.85).toFixed(2) + ")";
+      const sz = s.life > 0.55 ? 3.4 : 2.2;
+      ctx.fillRect(s.x - sz / 2, s.y - sz / 2, sz, sz);
+      if (s.life > 0.45) {
+        ctx.fillStyle = "rgba(255,235,215," + (a * 0.9).toFixed(2) + ")";
+        ctx.fillRect(s.x - 0.8, s.y - 0.8, 1.6, 1.6);
+      }
+    }
+    ctx.globalCompositeOperation = "source-over";
+    // skyline silhouette
+    ctx.fillStyle = "rgba(5,8,15,0.9)";
+    const base = H - 40;
+    ctx.fillRect(0, base, W, 40);
+    let sx = 0; let k = 0;
+    while (sx < W) {
+      const bw = 30 + ((noise3(k * 7.3, 0, 0) * 60) | 0);
+      const bh = 20 + ((noise3(k * 3.1, 5, 0) * 90) | 0);
+      ctx.fillRect(sx, base - bh, bw, bh);
+      sx += bw + 4; k++;
+    }
+  },
+
+  count() {
+    return this.mode === "fireworks"
+      ? this.rockets.length + this.sparks.length
+      : this.ps.length;
+  }
+};
+
+/* ---------- main loop ---------- */
+let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0;
+function frame(now) {
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.05) dt = 0.05;
+
+  // trail fade (flow / fireworks keep longer trails)
+  const fade = world.mode === "flow"
+    ? (1 - params.trail) * 0.18 + 0.015
+    : world.mode === "fireworks"
+      ? (1 - params.trail) * 0.22 + 0.02
+      : (1 - params.trail) * 0.5 + 0.03;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "rgba(5,8,15," + Math.min(1, fade).toFixed(3) + ")";
+  ctx.fillRect(0, 0, W, H);
+
+  world.step(dt);
+
+  // fps
+  fpsAcc += dt; fpsN++;
+  if (now - fpsT > 500) {
+    document.getElementById("fps").textContent = Math.round(fpsN / fpsAcc) + " fps";
+    document.getElementById("count").textContent = world.count().toLocaleString() + " particles";
+    fpsAcc = 0; fpsN = 0; fpsT = now;
+  }
+  requestAnimationFrame(frame);
+}
+
+resize();
+setMode("galaxy");
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
